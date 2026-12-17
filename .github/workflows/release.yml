@@ -71,6 +71,12 @@ jobs:
           ditto "$A/VST3/FotonJX3P.vst3"           "$P/FotonJX3P.vst3"
           ditto "$A/AU/FotonJX3P.component"        "$P/FotonJX3P.component"
           ditto "$A/Standalone/FotonJX3P.app"      "$P/FotonJX3P.app"
+          # Ad-hoc sign the finished bundles. The linker only signs the arm64 slice, and
+          # JUCE adds moduleinfo.json to the VST3 afterwards, which breaks the seal.
+          for B in "$P/FotonJX3P.vst3" "$P/FotonJX3P.component" "$P/FotonJX3P.app"; do
+            codesign --force --deep --sign - "$B"
+            codesign --verify --strict --deep "$B"
+          done
           cp LICENSE THIRD-PARTY-NOTICES.md "$P/"
           cp .github/INSTALL.txt "$P/INSTALL.txt"
           cp "$J/LICENSE.md"                                                             "$P/licenses/JUCE-LICENSE.md"
@@ -107,7 +113,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          CHANGES=".github/release-notes/${GITHUB_REF_NAME}.md"
+          # Pre-releases (v0.1.0-rc1) use the change list of their base version (v0.1.0)
+          CHANGES=".github/release-notes/v${VERSION%%-*}.md"
           if [ ! -f "$CHANGES" ]; then
             echo "::error::Missing $CHANGES (the change list for this release)."
             exit 1
