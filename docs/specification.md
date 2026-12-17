@@ -41,14 +41,14 @@ The plugin controls a real instrument. It is not an emulation and produces no so
 - All 32 sound parameters of the JX-3P, sent as MIDI control changes.
 - Passing notes, pitch bend and the hold pedal from the DAW track to the synth.
 - Presets as files, and the full sound in the DAW project.
-- VST3, AU and a standalone app on macOS.
+- VST3, AU and a standalone app on macOS. This is the platform the plugin is developed and tested on.
+- VST3 and a standalone app on Windows and Linux, as experimental builds (see 12.1).
 
 **Out of scope**
 
 - Reading settings back from the synth. The MIDI kit offers no way to do that (see 5.5).
 - Writing into the synth's memory banks C and D. That only works with the Write button on the synth.
 - Sound emulation.
-- Windows and Linux builds. JUCE would allow them, but they are not built or tested.
 
 ## 2. Target hardware
 
@@ -559,6 +559,26 @@ The editor refreshes 20 times per second and repaints only the footer and the st
 
 - **The codes and the bundle ID are the plugin's identity and never change.** DAW projects find the plugin by them.
 - The host's program name is the current preset name.
+### 12.1 Platforms
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Formats | VST3, AU, Standalone | VST3, Standalone | VST3, Standalone |
+| Architecture | arm64 and x86_64 | x64 | x86_64 |
+| Status | developed and tested with a real JX-3P | experimental | experimental |
+| Automated tests | unit, state, host (VST3 and AU), pluginval, auval | unit, host (VST3) | unit, host (VST3) |
+| Settings and presets | `~/Library/Application Support/FotonJX3P/` | `%APPDATA%\FotonJX3P\` | `~/.config/FotonJX3P/` |
+| Typeface | Helvetica Neue | Arial | the system's default sans-serif |
+
+"Experimental" means: the build compiles, the unit tests and the VST3 host test pass, and CI renders a picture of the editor. Nobody has tried it with a real synth.
+
+Platform differences in the code:
+
+- **Windows timer.** The sender thread raises the system timer resolution to 1 ms while it runs. With the default of 15.6 ms a full send would take half a second.
+- **Windows MIDI ports.** A MIDI output can usually be opened by only one program at a time. If the DAW holds the port, direct port mode fails, and host MIDI output mode is the way out.
+- **Windows runtime.** The MSVC runtime is linked statically, so no redistributable is needed.
+- **State test and loopback test** need virtual MIDI ports and run on macOS only.
+
 - The audio the user hears comes from the synth through the audio interface. In the DAW this needs a separate audio track or an external-instrument device that listens to the interface input.
 
 ## 13. Tests
@@ -619,11 +639,12 @@ Tests on the real synth are manual. The checklist is [`hardware-test.md`](hardwa
 - **`FOTON_COPY_PLUGINS`** (default on) installs VST3 and AU into `~/Library/Audio/Plug-Ins` after the build.
 - **CI** (`.github/workflows/ci.yml`) builds and tests every push on the author's self-hosted macOS runner. That job never installs the plugin and has no AU test. Pull requests and `main` get the full run, including the AU, on a GitHub-hosted macOS runner.
 - **Runner security:** the self-hosted runner only runs code the author pushed. Pull requests stay on GitHub-hosted runners, and the repository requires approval before workflows from outside contributors run.
-- **Release** (`.github/workflows/release.yml`) runs on the self-hosted runner for a tag `vX.Y.Z`:
+- **Windows and Linux** are built and tested on GitHub-hosted runners for every push and pull request.
+- **Release** (`.github/workflows/release.yml`) runs for a tag `vX.Y.Z`, the macOS part on the self-hosted runner:
   1. checks that the tag matches `project(VERSION)` in `CMakeLists.txt`
   2. builds VST3, AU and Standalone as universal binaries
   3. runs the unit tests
-  4. signs the bundles ad hoc and packs a zip with the plugins, `INSTALL.txt`, the licence and all third-party licence texts, plus a SHA-256 checksum
+  4. on macOS signs the bundles ad hoc; packs one archive per platform with the plugins, `INSTALL.txt`, the licence and all third-party licence texts, plus a SHA-256 checksum
   5. creates a **draft** release. Publishing is a manual step.
 - **Signing:** the builds are ad-hoc signed only, not signed with a Developer ID and not notarized. Users remove the quarantine flag as described in the README.
 - **Licence:** GNU AGPLv3, because JUCE is available under AGPLv3 or a commercial licence. Third-party components are listed in `THIRD-PARTY-NOTICES.md`.
@@ -638,7 +659,7 @@ Tests on the real synth are manual. The checklist is [`hardware-test.md`](hardwa
 - **Parameter resolution** is 7 bit, as the kit defines it.
 - **Parameter speed.** At most one parameter change every 2 ms reaches the synth. Automation of many parameters at once is thinned out, always ending on the correct final values.
 - **Two instances on the same port and channel** both send their sound. The last full send wins.
-- **macOS only**, and the builds are not notarized.
+- **Windows and Linux builds are experimental**, and no build is code-signed or notarized.
 
 ## 16. Design decisions
 
@@ -665,5 +686,4 @@ Tests on the real synth are manual. The checklist is [`hardware-test.md`](hardwa
 - A patch randomiser and patch comparison.
 - A measured recommendation for the CC interval.
 - Developer ID signing and notarization.
-- Windows build.
 - Support for other MIDI retrofits through additional parameter tables.

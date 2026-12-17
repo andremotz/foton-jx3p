@@ -1,5 +1,10 @@
 #include "HardwareLink.h"
 
+#if JUCE_WINDOWS
+ #include <windows.h>
+ #include <timeapi.h>
+#endif
+
 namespace jx3p
 {
 namespace
@@ -144,6 +149,11 @@ void HardwareLink::sendPanic (int onChannel)
 
 void HardwareLink::run()
 {
+   #if JUCE_WINDOWS
+    // The default Windows timer ticks every 15.6 ms. The CC pacing needs 1 ms.
+    struct TimerResolution { TimerResolution() { timeBeginPeriod (1); } ~TimerResolution() { timeEndPeriod (1); } } timerResolution;
+   #endif
+
     while (! threadShouldExit())
     {
         bool busy = false;

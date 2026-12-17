@@ -4,7 +4,14 @@ namespace ui
 {
 juce::Font font (float size, bool bold)
 {
-    return juce::Font (juce::FontOptions ("Helvetica Neue", size, bold ? juce::Font::bold : juce::Font::plain));
+   #if JUCE_MAC
+    const juce::String face ("Helvetica Neue");
+   #elif JUCE_WINDOWS
+    const juce::String face ("Arial");
+   #else
+    const juce::String face (juce::Font::getDefaultSansSerifFontName());
+   #endif
+    return juce::Font (juce::FontOptions (face, size, bold ? juce::Font::bold : juce::Font::plain));
 }
 
 static const juce::Image& grainTile()

@@ -2,7 +2,9 @@
 # The tests only use virtual CoreMIDI ports or no port at all.
 # A real JX-3P is never involved here.
 #
-# Two jobs:
+# Jobs:
+#  - windows, linux: GitHub-hosted, for every push and pull request. They build VST3 and
+#    Standalone, run the unit tests and the VST3 host test, and upload a picture of the editor.
 #  - mac-studio: the author's self-hosted runner, for pushes only (fast).
 #    It never installs the plugin, so it cannot overwrite the copy the author works with.
 #  - github-hosted: the full run including the AU, for pull requests and for main.
@@ -49,3 +51,44 @@ jobs:
       - run: cmake --build build -j 4
       - run: cmake --build build --target FotonJX3PHostTest FotonJX3PStateTest -j 4
       - run: ctest --test-dir build --output-on-failure
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "$RUNNER_TEMP/JUCE"
+      - shell: bash
+        run: cmake -S . -B build "-DFOTON_JUCE_DIR=$RUNNER_TEMP/JUCE"
+      - run: cmake --build build --config Release -j 4
+      - run: cmake --build build --config Release --target FotonJX3PHostTest FotonJX3PSnapshot -j 4
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - shell: bash
+        run: build/Release/FotonJX3PSnapshot.exe panel-windows.png 1.0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panel-windows
+          path: panel-windows.png
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build xvfb libasound2-dev libjack-jackd2-dev \
+            libfreetype6-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
+            libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev
+      - run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "$RUNNER_TEMP/JUCE"
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DFOTON_JUCE_DIR=$RUNNER_TEMP/JUCE"
+      - run: cmake --build build
+      - run: cmake --build build --target FotonJX3PHostTest FotonJX3PSnapshot
+      - run: xvfb-run -a ctest --test-dir build --output-on-failure
+      - run: xvfb-run -a build/FotonJX3PSnapshot panel-linux.png 1.0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panel-linux
+          path: panel-linux.png
+          if-no-files-found: error

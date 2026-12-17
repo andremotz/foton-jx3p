@@ -69,7 +69,7 @@ jobs:
           A=build/FotonJX3P_artefacts/Release
           J="$RUNNER_TEMP/JUCE"
           P="FotonJX3P-${VERSION}-macOS"
-          mkdir -p "$P/licenses"
+          mkdir -p "$P"
           ditto "$A/VST3/FotonJX3P.vst3"           "$P/FotonJX3P.vst3"
           ditto "$A/AU/FotonJX3P.component"        "$P/FotonJX3P.component"
           ditto "$A/Standalone/FotonJX3P.app"      "$P/FotonJX3P.app"
@@ -79,17 +79,8 @@ jobs:
             codesign --force --deep --sign - "$B"
             codesign --verify --strict --deep "$B"
           done
-          cp LICENSE THIRD-PARTY-NOTICES.md "$P/"
-          cp .github/INSTALL.txt "$P/INSTALL.txt"
-          cp "$J/LICENSE.md"                                                             "$P/licenses/JUCE-LICENSE.md"
-          cp "$J/modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt" "$P/licenses/VST3_SDK-LICENSE.txt"
-          cp "$J/modules/juce_audio_plugin_client/AU/AudioUnitSDK/LICENSE.txt"           "$P/licenses/AudioUnitSDK-LICENSE.txt"
-          cp "$J/modules/juce_graphics/fonts/harfbuzz/COPYING"                           "$P/licenses/HarfBuzz-COPYING.txt"
-          cp "$J/modules/juce_graphics/unicode/sheenbidi/LICENSE"                        "$P/licenses/SheenBidi-LICENSE.txt"
-          cp "$J/modules/juce_graphics/drawables/lunasvg/LICENSE"                        "$P/licenses/lunasvg-LICENSE.txt"
-          cp "$J/modules/juce_graphics/drawables/lunasvg/plutovg/LICENSE"                "$P/licenses/plutovg-LICENSE.txt"
-          cp "$J/modules/juce_graphics/image_formats/pnglib/LICENSE"                     "$P/licenses/libpng-LICENSE.txt"
-          cp "$J/modules/juce_core/zip/zlib/LICENSE"                                     "$P/licenses/zlib-LICENSE.txt"
+          cp .github/INSTALL-macos.txt "$P/INSTALL.txt"
+          tools/copy-licenses.sh "$J" "$P"
           # No extended attributes or resource forks: they would end up as "._" files when the
           # zip is unpacked with unzip, and those break the signature seal.
           ditto -c -k --norsrc --noextattr --keepParent "$P" "$P.zip"
@@ -106,9 +97,74 @@ jobs:
           path: FotonJX3P-*-macOS.zip*
           if-no-files-found: error
 
+  # Windows: VST3 and Standalone (x64), built on a GitHub-hosted runner. Not code-signed.
+  windows:
+    needs: check-version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "$RUNNER_TEMP/JUCE"
+      - run: cmake -S . -B build "-DFOTON_JUCE_DIR=$RUNNER_TEMP/JUCE"
+      - run: cmake --build build --config Release --target FotonJX3P_VST3 FotonJX3P_Standalone FotonJX3PTests FotonJX3PHostTest -j 4
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Pack the zip
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          A=build/FotonJX3P_artefacts/Release
+          P="FotonJX3P-${VERSION}-Windows-x64"
+          mkdir -p "$P"
+          cp -R "$A/VST3/FotonJX3P.vst3" "$P/"
+          cp "$A/Standalone/FotonJX3P.exe" "$P/"
+          cp .github/INSTALL-windows.txt "$P/INSTALL.txt"
+          tools/copy-licenses.sh "$RUNNER_TEMP/JUCE" "$P"
+          7z a "$P.zip" "$P"
+          sha256sum "$P.zip" | tee "$P.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: FotonJX3P-*-Windows-x64.zip*
+          if-no-files-found: error
+
+  # Linux: VST3 and Standalone (x86_64), built on Ubuntu 22.04 for a wide glibc range.
+  linux:
+    needs: check-version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build xvfb libasound2-dev libjack-jackd2-dev \
+            libfreetype6-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
+            libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev
+      - run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "$RUNNER_TEMP/JUCE"
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DFOTON_JUCE_DIR=$RUNNER_TEMP/JUCE"
+      - run: cmake --build build --target FotonJX3P_VST3 FotonJX3P_Standalone FotonJX3PTests FotonJX3PHostTest
+      - run: xvfb-run -a ctest --test-dir build --output-on-failure
+      - name: Pack the archive
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          A=build/FotonJX3P_artefacts/Release
+          P="FotonJX3P-${VERSION}-Linux-x86_64"
+          mkdir -p "$P"
+          cp -R "$A/VST3/FotonJX3P.vst3" "$P/"
+          cp "$A/Standalone/FotonJX3P" "$P/"
+          cp .github/INSTALL-linux.txt "$P/INSTALL.txt"
+          tools/copy-licenses.sh "$RUNNER_TEMP/JUCE" "$P"
+          tar czf "$P.tar.gz" "$P"
+          sha256sum "$P.tar.gz" | tee "$P.tar.gz.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-tar
+          path: FotonJX3P-*-Linux-x86_64.tar.gz*
+          if-no-files-found: error
+
   # Create a draft; never publish automatically.
   release:
-    needs: macos
+    needs: [macos, windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -116,8 +172,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: macos-zip
           path: dist
+          merge-multiple: true
       - name: Create release draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -140,5 +196,4 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" --draft $PRE \
             --title "FotonJX3P ${VERSION}" \
             --notes-file release-notes.md \
-            "dist/FotonJX3P-${VERSION}-macOS.zip" \
-            "dist/FotonJX3P-${VERSION}-macOS.zip.sha256"
+            dist/FotonJX3P-*

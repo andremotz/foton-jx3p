@@ -1,0 +1,22 @@
+FotonJX3P - installation (Windows 10/11, 64 bit)
+=================================================
+
+EXPERIMENTAL: the Windows build is compiled and tested automatically, but it
+has not been tested with a real JX-3P. Please report problems on GitHub.
+
+1. Copy the folder  FotonJX3P.vst3  to
+     C:\Program Files\Common Files\VST3\
+   FotonJX3P.exe is the standalone version and can live anywhere.
+
+2. The files are not code-signed. Windows SmartScreen may warn when you start
+   FotonJX3P.exe: choose "More info" and then "Run anyway".
+
+3. Rescan plugins in your DAW.
+
+MIDI ports on Windows: a MIDI output can usually be opened by only one program
+at a time. If the plugin shows "Could not open the port", switch that MIDI
+output off in the DAW's MIDI settings, or select "Host MIDI out" in the plugin
+and route the plugin's MIDI output to the JX-3P in the DAW.
+
+Requires a Roland JX-3P with the Series Circuits JX-3P MIDI Upgrade Kit.
+Not affiliated with Roland or Series Circuits. Licence: GNU AGPLv3 (see LICENSE).

@@ -391,7 +391,9 @@ static FilterTest filterTest;
 static DifferTest differTest;
 static LinkTest linkTest;
 static PresetTest presetTest;
-static LoopbackTest loopbackTest;
+#if JUCE_MAC
+static LoopbackTest loopbackTest;   // needs a virtual MIDI port, which only CoreMIDI offers reliably
+#endif
 
 int main()
 {

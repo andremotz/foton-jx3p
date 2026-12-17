@@ -309,7 +309,11 @@ void FotonJX3PEditor::showPresetMenu()
     m.addItem (4, "Import (.jx3p, .mid)...");
     m.addItem (5, "Export as MIDI file (.mid)...");
     m.addItem (6, "Delete preset...", proc.getPresetFile().existsAsFile());
+   #if JUCE_MAC
     m.addItem (7, "Show preset folder in Finder");
+   #else
+    m.addItem (7, "Show preset folder");
+   #endif
     m.addSeparator();
     m.addItem (8, "Send all values (Manual)");
     m.addSeparator();
@@ -443,7 +447,12 @@ void FotonJX3PEditor::deleteCurrentPreset()
         return;
     juce::AlertWindow::showAsync (juce::MessageBoxOptions()
                                       .withTitle ("Delete preset?")
-                                      .withMessage ("\"" + f.getFileNameWithoutExtension() + "\" will be moved to the Trash.")
+                                      .withMessage ("\"" + f.getFileNameWithoutExtension()
+                                                   #if JUCE_WINDOWS
+                                                    + "\" will be moved to the Recycle Bin.")
+                                                   #else
+                                                    + "\" will be moved to the Trash.")
+                                                   #endif
                                       .withButton ("Delete")
                                       .withButton ("Cancel")
                                       .withAssociatedComponent (this),

@@ -11,12 +11,27 @@
 # ─────────────────────────────────────────────────────────────────────────────
 cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS version" FORCE)
+# Windows: link the MSVC runtime statically, so the plugin needs no VC++ redistributable
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 project(FotonJX3P VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-option(FOTON_COPY_PLUGINS "Copy VST3/AU to ~/Library/Audio/Plug-Ins after the build" ON)
+# Installing after the build is the default on macOS only. On Windows the VST3 folder
+# needs administrator rights.
+if(APPLE)
+    set(FOTON_COPY_DEFAULT ON)
+    set(FOTON_FORMATS VST3 AU Standalone)
+else()
+    set(FOTON_COPY_DEFAULT OFF)
+    set(FOTON_FORMATS VST3 Standalone)
+endif()
+option(FOTON_COPY_PLUGINS "Copy the plugins to the user's plugin folders after the build" ${FOTON_COPY_DEFAULT})
+
+if(MSVC)
+    add_compile_options(/utf-8)   # the sources contain UTF-8 string literals
+endif()
 
 set(FOTON_JUCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../jd990-editor/host/JUCE" CACHE PATH "JUCE source directory")
 if(EXISTS "${FOTON_JUCE_DIR}/CMakeLists.txt")
@@ -54,7 +69,7 @@ juce_add_plugin(FotonJX3P
     COMPANY_NAME "foton"
     PLUGIN_MANUFACTURER_CODE Fotn
     PLUGIN_CODE Jx3P
-    FORMATS VST3 AU Standalone
+    FORMATS ${FOTON_FORMATS}
     PRODUCT_NAME "FotonJX3P"
     BUNDLE_ID "de.foton.jx3p"
     IS_SYNTH TRUE
@@ -109,21 +124,24 @@ set_target_properties(FotonJX3PSnapshot PROPERTIES EXCLUDE_FROM_ALL TRUE)
 juce_add_console_app(FotonJX3PHostTest PRODUCT_NAME "FotonJX3PHostTest")
 target_sources(FotonJX3PHostTest PRIVATE tests/HostTest.cpp)
 target_compile_definitions(FotonJX3PHostTest PRIVATE ${COMMON_DEFS}
-    JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+    JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=$<IF:$<PLATFORM_ID:Darwin>,1,0> JUCE_MODAL_LOOPS_PERMITTED=1)
 target_link_libraries(FotonJX3PHostTest
     PRIVATE juce::juce_audio_processors juce::juce_audio_devices juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags)
 set_target_properties(FotonJX3PHostTest PROPERTIES EXCLUDE_FROM_ALL TRUE)
-# State/project restore with the plugin code (SharedCode) against virtual ports
-add_executable(FotonJX3PStateTest)
-target_sources(FotonJX3PStateTest PRIVATE tests/StateTest.cpp)
-target_include_directories(FotonJX3PStateTest PRIVATE src $<TARGET_PROPERTY:FotonJX3P,INCLUDE_DIRECTORIES>)
-target_compile_definitions(FotonJX3PStateTest PRIVATE $<TARGET_PROPERTY:FotonJX3P,COMPILE_DEFINITIONS>)
-target_link_libraries(FotonJX3PStateTest PRIVATE FotonJX3P)
-add_test(NAME state COMMAND FotonJX3PStateTest)
+# State/project restore with the plugin code (SharedCode) against virtual ports.
+# macOS only: the test needs virtual CoreMIDI ports and the CoreFoundation run loop.
+if(APPLE)
+    add_executable(FotonJX3PStateTest)
+    target_sources(FotonJX3PStateTest PRIVATE tests/StateTest.cpp)
+    target_include_directories(FotonJX3PStateTest PRIVATE src $<TARGET_PROPERTY:FotonJX3P,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(FotonJX3PStateTest PRIVATE $<TARGET_PROPERTY:FotonJX3P,COMPILE_DEFINITIONS>)
+    target_link_libraries(FotonJX3PStateTest PRIVATE FotonJX3P)
+    add_test(NAME state COMMAND FotonJX3PStateTest)
+endif()
 
 # ctest -R host  (after the build, without a MIDI port)
-if(FOTON_COPY_PLUGINS)
+if(FOTON_COPY_PLUGINS AND APPLE)
     # checks the installed bundles
     add_test(NAME host_vst3 COMMAND FotonJX3PHostTest "$ENV{HOME}/Library/Audio/Plug-Ins/VST3/FotonJX3P.vst3")
     add_test(NAME host_au   COMMAND FotonJX3PHostTest "$ENV{HOME}/Library/Audio/Plug-Ins/Components/FotonJX3P.component")
@@ -131,5 +149,5 @@ else()
     # Nothing is installed: load the VST3 straight from the build folder. There is no AU test
     # here, because macOS only instantiates an AU that is installed and registered. Loading
     # by path would silently test whatever copy is installed on the machine.
-    add_test(NAME host_vst3 COMMAND FotonJX3PHostTest "$<TARGET_BUNDLE_DIR:FotonJX3P_VST3>")
+    add_test(NAME host_vst3 COMMAND FotonJX3PHostTest "$<TARGET_PROPERTY:FotonJX3P_VST3,JUCE_PLUGIN_ARTEFACT_FILE>")
 endif()

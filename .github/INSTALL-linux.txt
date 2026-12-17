@@ -1,0 +1,16 @@
+FotonJX3P - installation (Linux, x86_64)
+=========================================
+
+EXPERIMENTAL: the Linux build is compiled and tested automatically, but it
+has not been tested with a real JX-3P. Please report problems on GitHub.
+
+1. Copy the folder  FotonJX3P.vst3  to  ~/.vst3/
+   FotonJX3P  is the standalone version and can live anywhere (chmod +x if needed).
+
+2. Rescan plugins in your DAW.
+
+Built on Ubuntu 22.04. Needs ALSA, FreeType, Fontconfig and X11 (present on
+desktop systems). MIDI goes through ALSA.
+
+Requires a Roland JX-3P with the Series Circuits JX-3P MIDI Upgrade Kit.
+Not affiliated with Roland or Series Circuits. Licence: GNU AGPLv3 (see LICENSE).
