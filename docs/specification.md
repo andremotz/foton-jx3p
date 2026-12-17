@@ -617,12 +617,13 @@ Tests on the real synth are manual. The checklist is [`hardware-test.md`](hardwa
 - **Toolchain:** CMake 3.22 or newer, a C++20 compiler, Python 3 (for the generator), JUCE 9.0.2.
 - **JUCE** is taken from `FOTON_JUCE_DIR` if that folder exists. Otherwise CMake fetches JUCE 9.0.2 from GitHub.
 - **`FOTON_COPY_PLUGINS`** (default on) installs VST3 and AU into `~/Library/Audio/Plug-Ins` after the build.
-- **CI** (`.github/workflows/ci.yml`) builds and runs all tests on a GitHub-hosted macOS runner for every push and pull request.
-- **Release** (`.github/workflows/release.yml`) runs for a tag `vX.Y.Z`:
+- **CI** (`.github/workflows/ci.yml`) builds and tests every push on the author's self-hosted macOS runner. That job never installs the plugin and has no AU test. Pull requests and `main` get the full run, including the AU, on a GitHub-hosted macOS runner.
+- **Runner security:** the self-hosted runner only runs code the author pushed. Pull requests stay on GitHub-hosted runners, and the repository requires approval before workflows from outside contributors run.
+- **Release** (`.github/workflows/release.yml`) runs on the self-hosted runner for a tag `vX.Y.Z`:
   1. checks that the tag matches `project(VERSION)` in `CMakeLists.txt`
   2. builds VST3, AU and Standalone as universal binaries
   3. runs the unit tests
-  4. packs a zip with the plugins, `INSTALL.txt`, the licence and all third-party licence texts, plus a SHA-256 checksum
+  4. signs the bundles ad hoc and packs a zip with the plugins, `INSTALL.txt`, the licence and all third-party licence texts, plus a SHA-256 checksum
   5. creates a **draft** release. Publishing is a manual step.
 - **Signing:** the builds are ad-hoc signed only, not signed with a Developer ID and not notarized. Users remove the quarantine flag as described in the README.
 - **Licence:** GNU AGPLv3, because JUCE is available under AGPLv3 or a commercial licence. Third-party components are listed in `THIRD-PARTY-NOTICES.md`.

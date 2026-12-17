@@ -122,6 +122,14 @@ target_compile_definitions(FotonJX3PStateTest PRIVATE $<TARGET_PROPERTY:FotonJX3
 target_link_libraries(FotonJX3PStateTest PRIVATE FotonJX3P)
 add_test(NAME state COMMAND FotonJX3PStateTest)
 
-# ctest -R host  (after the build; checks the installed bundles, without a MIDI port)
-add_test(NAME host_vst3 COMMAND FotonJX3PHostTest "$ENV{HOME}/Library/Audio/Plug-Ins/VST3/FotonJX3P.vst3")
-add_test(NAME host_au   COMMAND FotonJX3PHostTest "$ENV{HOME}/Library/Audio/Plug-Ins/Components/FotonJX3P.component")
+# ctest -R host  (after the build, without a MIDI port)
+if(FOTON_COPY_PLUGINS)
+    # checks the installed bundles
+    add_test(NAME host_vst3 COMMAND FotonJX3PHostTest "$ENV{HOME}/Library/Audio/Plug-Ins/VST3/FotonJX3P.vst3")
+    add_test(NAME host_au   COMMAND FotonJX3PHostTest "$ENV{HOME}/Library/Audio/Plug-Ins/Components/FotonJX3P.component")
+else()
+    # Nothing is installed: load the VST3 straight from the build folder. There is no AU test
+    # here, because macOS only instantiates an AU that is installed and registered. Loading
+    # by path would silently test whatever copy is installed on the machine.
+    add_test(NAME host_vst3 COMMAND FotonJX3PHostTest "$<TARGET_BUNDLE_DIR:FotonJX3P_VST3>")
+endif()

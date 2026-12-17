@@ -39,16 +39,18 @@ jobs:
 
   macos:
     needs: check-version
-    runs-on: macos-latest
+    # The author's self-hosted runner. Tags can only be pushed by the author, see the
+    # security note in ci.yml. If that machine is off, the job waits until it is back.
+    runs-on: [self-hosted, macOS, ARM64, mac-studio]
     steps:
       - uses: actions/checkout@v4
       - run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "$RUNNER_TEMP/JUCE"
       - run: >
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           "-DFOTON_JUCE_DIR=$RUNNER_TEMP/JUCE"
           "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
           -DFOTON_COPY_PLUGINS=OFF
-      - run: cmake --build build --target FotonJX3P_VST3 FotonJX3P_AU FotonJX3P_Standalone FotonJX3PTests -j 4
+      - run: cmake --build build --target FotonJX3P_VST3 FotonJX3P_AU FotonJX3P_Standalone FotonJX3PTests
       # Unit tests (virtual CoreMIDI ports, no real device)
       - run: ctest --test-dir build --output-on-failure -R '^unit$'
       - name: Verify universal binary

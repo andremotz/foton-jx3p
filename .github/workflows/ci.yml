@@ -1,6 +1,17 @@
-# CI: build and test on a GitHub runner (macOS) on every push and pull request.
+# CI: build and test on every push and pull request.
 # The tests only use virtual CoreMIDI ports or no port at all.
 # A real JX-3P is never involved here.
+#
+# Two jobs:
+#  - mac-studio: the author's self-hosted runner, for pushes only (fast).
+#    It never installs the plugin, so it cannot overwrite the copy the author works with.
+#  - github-hosted: the full run including the AU, for pull requests and for main.
+#
+# SECURITY: the self-hosted runner must only ever run code the author pushed.
+# Pull requests therefore stay on GitHub-hosted runners, and the repository requires
+# approval before any workflow from an outside contributor runs
+# (Settings > Actions > General > "Require approval for all external contributors").
+# Never approve a pull request run that changes `runs-on`.
 name: CI
 on: [push, pull_request]
 
@@ -11,7 +22,23 @@ permissions:
   contents: read
 
 jobs:
-  macos:
+  mac-studio:
+    if: github.event_name == 'push'
+    runs-on: [self-hosted, macOS, ARM64, mac-studio]
+    steps:
+      - uses: actions/checkout@v4
+      - run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "$RUNNER_TEMP/JUCE"
+      - run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          "-DFOTON_JUCE_DIR=$RUNNER_TEMP/JUCE"
+          -DFOTON_COPY_PLUGINS=OFF
+      - run: cmake --build build
+      - run: cmake --build build --target FotonJX3PHostTest FotonJX3PStateTest
+      # unit, state and host_vst3 (from the build folder)
+      - run: ctest --test-dir build --output-on-failure
+
+  github-hosted:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

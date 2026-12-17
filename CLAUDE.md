@@ -39,7 +39,8 @@ auval -v aumu Jx3P Fotn
 
 - Public repo: `github.com/andremotz/foton-jx3p`, licence **AGPLv3**, because JUCE is licensed under AGPLv3 or commercially. Third-party licences are listed in `THIRD-PARTY-NOTICES.md`. The release zip ships the full texts in `licenses/`.
 - **Never change the plugin's identity:** `PLUGIN_MANUFACTURER_CODE Fotn`, `PLUGIN_CODE Jx3P`, `BUNDLE_ID de.foton.jx3p`. Saved DAW projects would no longer find the plugin. The display name `FotonJX3P` may change.
-- CI (`.github/workflows/ci.yml`) runs on GitHub-hosted macOS runners. Do not use a self-hosted runner: in a public repo, pull requests from forks could run code in the home network.
+- CI (`.github/workflows/ci.yml`): pushes build on the author's self-hosted runner `mac-studio` (fast, never installs the plugin, no AU test). Pull requests and `main` also get the full run on a GitHub-hosted runner. The release build runs on `mac-studio`.
+- **The self-hosted runner must only run code the author pushed.** Keep pull requests on GitHub-hosted runners, and keep the repository setting "Require approval for all external contributors". Never approve a pull request run that changes `runs-on`.
 - Release: raise `project(VERSION)` in `CMakeLists.txt` and push the tag `vX.Y.Z`. `release.yml` builds a universal zip and creates only a **draft**. Publishing is done by hand.
 - Builds are neither signed nor notarized (no Apple Developer account). README and `INSTALL.txt` explain `xattr -dr com.apple.quarantine`.
 - Mention Roland, JX-3P and PG-200 only descriptively, no Roland logo. The "not affiliated" notice is in the README.
