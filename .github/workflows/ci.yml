@@ -1,0 +1,24 @@
+# CI: build and test on a GitHub runner (macOS) on every push and pull request.
+# The tests only use virtual CoreMIDI ports or no port at all.
+# A real JX-3P is never involved here.
+name: CI
+on: [push, pull_request]
+
+env:
+  JUCE_VERSION: 9.0.2   # maintain in one place (same as in release.yml)
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "$RUNNER_TEMP/JUCE"
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DFOTON_JUCE_DIR=$RUNNER_TEMP/JUCE"
+      # Builds VST3 + AU and installs them into the runner's ~/Library/Audio/Plug-Ins,
+      # where the host tests load them.
+      - run: cmake --build build -j 4
+      - run: cmake --build build --target FotonJX3PHostTest FotonJX3PStateTest -j 4
+      - run: ctest --test-dir build --output-on-failure

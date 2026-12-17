@@ -1,0 +1,20 @@
+FotonJX3P - installation (macOS 13+, Apple Silicon and Intel)
+==============================================================
+
+1. Copy the plugins:
+     FotonJX3P.vst3       ->  ~/Library/Audio/Plug-Ins/VST3/
+     FotonJX3P.component  ->  ~/Library/Audio/Plug-Ins/Components/
+     FotonJX3P.app        ->  /Applications/   (standalone, optional)
+
+2. These builds are NOT signed or notarized. Remove the quarantine flag
+   in Terminal, otherwise macOS blocks the plugins ("damaged" / "cannot be opened"):
+
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/FotonJX3P.vst3
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/FotonJX3P.component
+     xattr -dr com.apple.quarantine /Applications/FotonJX3P.app
+
+3. Rescan plugins in your DAW. If the AU does not appear: log out and back in,
+   or run  killall -9 AudioComponentRegistrar
+
+Requires a Roland JX-3P with the Series Circuits JX-3P MIDI Upgrade Kit.
+Not affiliated with Roland or Series Circuits. Licence: GNU AGPLv3 (see LICENSE).

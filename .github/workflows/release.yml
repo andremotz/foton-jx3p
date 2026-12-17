@@ -1,0 +1,127 @@
+# Release: a tag "vX.Y.Z" builds the plugins as a universal binary (arm64 + x86_64),
+# packs VST3, AU and Standalone plus licenses into a zip and creates a DRAFT.
+# Publishing is done by hand only.
+# Not signed and not notarized (no Apple Developer account). The README
+# explains how to remove the quarantine flag.
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+env:
+  JUCE_VERSION: 9.0.2   # maintain in one place (same as in ci.yml)
+
+permissions:
+  contents: read
+
+jobs:
+  # Check the tag against project(VERSION) in CMakeLists.txt before any build.
+  # Pre-releases (e.g. v0.1.1-rc1) are compared by their base version (0.1.1).
+  check-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check tag version against CMake
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          BASE="${VERSION%%-*}"
+          CMAKE_VERSION=$(sed -n 's/^project(FotonJX3P VERSION \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*$/\1/p' CMakeLists.txt)
+          if [ -z "$CMAKE_VERSION" ]; then
+            echo "::error::No project(FotonJX3P VERSION x.y.z) found in CMakeLists.txt."
+            exit 1
+          fi
+          if [ "$BASE" != "$CMAKE_VERSION" ]; then
+            echo "::error::Tag $TAG does not match version $CMAKE_VERSION in CMakeLists.txt."
+            exit 1
+          fi
+          echo "ok: tag $TAG (base $BASE) == project(VERSION) $CMAKE_VERSION"
+
+  macos:
+    needs: check-version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "$RUNNER_TEMP/JUCE"
+      - run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          "-DFOTON_JUCE_DIR=$RUNNER_TEMP/JUCE"
+          "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          -DFOTON_COPY_PLUGINS=OFF
+      - run: cmake --build build --target FotonJX3P_VST3 FotonJX3P_AU FotonJX3P_Standalone FotonJX3PTests -j 4
+      # Unit tests (virtual CoreMIDI ports, no real device)
+      - run: ctest --test-dir build --output-on-failure -R '^unit$'
+      - name: Verify universal binary
+        run: |
+          A=build/FotonJX3P_artefacts/Release
+          for BIN in "$A/VST3/FotonJX3P.vst3/Contents/MacOS/FotonJX3P" \
+                     "$A/AU/FotonJX3P.component/Contents/MacOS/FotonJX3P" \
+                     "$A/Standalone/FotonJX3P.app/Contents/MacOS/FotonJX3P"; do
+            lipo -info "$BIN"
+            lipo -info "$BIN" | grep -q arm64
+            lipo -info "$BIN" | grep -q x86_64
+          done
+      - name: Pack zip
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          A=build/FotonJX3P_artefacts/Release
+          J="$RUNNER_TEMP/JUCE"
+          P="FotonJX3P-${VERSION}-macOS"
+          mkdir -p "$P/licenses"
+          ditto "$A/VST3/FotonJX3P.vst3"           "$P/FotonJX3P.vst3"
+          ditto "$A/AU/FotonJX3P.component"        "$P/FotonJX3P.component"
+          ditto "$A/Standalone/FotonJX3P.app"      "$P/FotonJX3P.app"
+          cp LICENSE THIRD-PARTY-NOTICES.md "$P/"
+          cp .github/INSTALL.txt "$P/INSTALL.txt"
+          cp "$J/LICENSE.md"                                                             "$P/licenses/JUCE-LICENSE.md"
+          cp "$J/modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt" "$P/licenses/VST3_SDK-LICENSE.txt"
+          cp "$J/modules/juce_audio_plugin_client/AU/AudioUnitSDK/LICENSE.txt"           "$P/licenses/AudioUnitSDK-LICENSE.txt"
+          cp "$J/modules/juce_graphics/fonts/harfbuzz/COPYING"                           "$P/licenses/HarfBuzz-COPYING.txt"
+          cp "$J/modules/juce_graphics/unicode/sheenbidi/LICENSE"                        "$P/licenses/SheenBidi-LICENSE.txt"
+          cp "$J/modules/juce_graphics/drawables/lunasvg/LICENSE"                        "$P/licenses/lunasvg-LICENSE.txt"
+          cp "$J/modules/juce_graphics/drawables/lunasvg/plutovg/LICENSE"                "$P/licenses/plutovg-LICENSE.txt"
+          cp "$J/modules/juce_graphics/image_formats/pnglib/LICENSE"                     "$P/licenses/libpng-LICENSE.txt"
+          cp "$J/modules/juce_core/zip/zlib/LICENSE"                                     "$P/licenses/zlib-LICENSE.txt"
+          ditto -c -k --keepParent "$P" "$P.zip"
+          shasum -a 256 "$P.zip" | tee "$P.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-zip
+          path: FotonJX3P-*-macOS.zip*
+          if-no-files-found: error
+
+  # Create a draft; never publish automatically.
+  release:
+    needs: macos
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-zip
+          path: dist
+      - name: Create release draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          CHANGES=".github/release-notes/${GITHUB_REF_NAME}.md"
+          if [ ! -f "$CHANGES" ]; then
+            echo "::error::Missing $CHANGES (the change list for this release)."
+            exit 1
+          fi
+          VERSION="$VERSION" CHANGES="$CHANGES" python3 - <<'PY'
+          import os
+          t = open(".github/release-notes-template.md", encoding="utf-8").read()
+          c = open(os.environ["CHANGES"], encoding="utf-8").read().strip()
+          t = t.replace("__VERSION__", os.environ["VERSION"]).replace("__CHANGES__", c)
+          open("release-notes.md", "w", encoding="utf-8").write(t)
+          PY
+          PRE=""; case "$VERSION" in *-*) PRE="--prerelease";; esac
+          gh release create "${GITHUB_REF_NAME}" --draft $PRE \
+            --title "FotonJX3P ${VERSION}" \
+            --notes-file release-notes.md \
+            "dist/FotonJX3P-${VERSION}-macOS.zip" \
+            "dist/FotonJX3P-${VERSION}-macOS.zip.sha256"
