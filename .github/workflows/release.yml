@@ -90,7 +90,15 @@ jobs:
           cp "$J/modules/juce_graphics/drawables/lunasvg/plutovg/LICENSE"                "$P/licenses/plutovg-LICENSE.txt"
           cp "$J/modules/juce_graphics/image_formats/pnglib/LICENSE"                     "$P/licenses/libpng-LICENSE.txt"
           cp "$J/modules/juce_core/zip/zlib/LICENSE"                                     "$P/licenses/zlib-LICENSE.txt"
-          ditto -c -k --keepParent "$P" "$P.zip"
+          # No extended attributes or resource forks: they would end up as "._" files when the
+          # zip is unpacked with unzip, and those break the signature seal.
+          ditto -c -k --norsrc --noextattr --keepParent "$P" "$P.zip"
+          # Unpack once the way a user might and verify the result
+          mkdir verify && (cd verify && unzip -q "../$P.zip")
+          for B in FotonJX3P.vst3 FotonJX3P.component FotonJX3P.app; do
+            codesign --verify --strict --deep "verify/$P/$B"
+          done
+          rm -rf verify
           shasum -a 256 "$P.zip" | tee "$P.zip.sha256"
       - uses: actions/upload-artifact@v4
         with:
