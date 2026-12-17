@@ -139,7 +139,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build xvfb libasound2-dev libjack-jackd2-dev \
             libfreetype6-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
-            libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev
+            libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev
       - run: git clone --depth 1 --branch ${{ env.JUCE_VERSION }} https://github.com/juce-framework/JUCE.git "$RUNNER_TEMP/JUCE"
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DFOTON_JUCE_DIR=$RUNNER_TEMP/JUCE"
       - run: cmake --build build --target FotonJX3P_VST3 FotonJX3P_Standalone FotonJX3PTests FotonJX3PHostTest

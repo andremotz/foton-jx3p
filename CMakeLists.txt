@@ -149,5 +149,5 @@ else()
     # Nothing is installed: load the VST3 straight from the build folder. There is no AU test
     # here, because macOS only instantiates an AU that is installed and registered. Loading
     # by path would silently test whatever copy is installed on the machine.
-    add_test(NAME host_vst3 COMMAND FotonJX3PHostTest "$<TARGET_PROPERTY:FotonJX3P_VST3,JUCE_PLUGIN_ARTEFACT_FILE>")
+    add_test(NAME host_vst3 COMMAND FotonJX3PHostTest "$<GENEX_EVAL:$<TARGET_PROPERTY:FotonJX3P_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
 endif()
